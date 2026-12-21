@@ -2,6 +2,12 @@
 
 All notable changes to Earprint, newest first. Earprint has no version numbers, so entries are grouped by date.
 
+## 2026-12-21
+
+### Added
+
+- **Edits for GP Mastering** can now aim at the **guitars**. GP Mastering uses its new Guitars stem if the song has one. Without it, the edits go to Other with a note, and turning the guitars down or muting them is not available.
+
 ## 2026-12-01
 
 ### Changed
