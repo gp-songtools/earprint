@@ -132,6 +132,43 @@ await check("with a song spec: offers Lyricpad's lyrics, records them, keeps eve
   await page.close();
 });
 
+await check("Seven-stem review keeps piano, strings and riser sources in the GP Mastering copy", async () => {
+  const { page, errors } = await openEarprint("");
+  const prompts = [];
+  await page.route("https://generativelanguage.googleapis.com/**", route => {
+    const parts = route.request().postDataJSON().contents[0].parts;
+    prompts.push(parts.find(p => p.text).text);
+    const edits = ["vocals","drums","bass","guitars","piano","strings","other"].map(target =>
+      ({start:1,end:3,target,action:"level",gain_db:-2,reason:"Balance "+target}));
+    edits.push({start:4,end:6,action:"riser",riser_type:"pitch",source:"strings"});
+    const text = JSON.stringify({...REVIEW, mastering:{edits}});
+    return route.fulfill({json:{candidates:[{content:{parts:[{text}]},finishReason:"STOP"}]}});
+  });
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    value:{writeText:async text => { window.copied = JSON.parse(text); }}
+  }));
+  const copy = async () => {
+    await page.getByRole("button",{name:"Copy for GP Mastering"}).click();
+    return page.evaluate(() => window.copied.edits);
+  };
+  assert.equal(await page.isChecked("#sevenChk"),false);
+  await review(page);
+  assert.doesNotMatch(prompts[0],/seven-stem mode/);
+  assert.deepEqual((await copy()).map(e=>e.target),["vocals","drums","bass","guitars","other"]);
+  await page.check("#sevenChk");
+  await review(page);
+  assert.match(prompts[1],/seven-stem mode/);
+  assert.match(prompts[1],/"piano" or "strings"/);
+  assert.match(await page.innerText(".gpm"),/Seven-stem separation/);
+  const list = await copy();
+  assert.deepEqual(list.slice(0,7).map(e=>e.target),["vocals","drums","bass","guitars","piano","strings","other"]);
+  assert.equal(list[7].source,"strings");
+  await page.uncheck("#listenChk");
+  assert.ok(await page.isHidden("#sevenChk"));
+  assert.deepEqual(errors,[]);
+  await page.close();
+});
+
 await check("GPT sends WAV only with listening on and shares the mastering renderer", async () => {
   const { page, prompts } = await openEarprint("");
   const calls = [];
@@ -145,10 +182,12 @@ await check("GPT sends WAV only with listening on and shares the mastering rende
   assert.ok(await page.isDisabled("#aiBtn"));
   const key = "sk-test-01234567890123456789";
   await page.fill("#openaiKey", key);
+  await page.check("#sevenChk");
   await review(page);
   assert.equal(calls[0].auth, "Bearer " + key);
   assert.equal(calls[0].model, "gpt-audio");
   const [prompt, audio] = calls[0].messages[0].content;
+  assert.match(prompt.text, /seven-stem mode/);
   assert.match(prompt.text, /edits for the GP Mastering app/);
   assert.equal(Buffer.from(audio.input_audio.data, "base64").toString("ascii", 0, 4), "RIFF");
   assert.match(await page.innerText(".gpm"), /Ease the peak/);

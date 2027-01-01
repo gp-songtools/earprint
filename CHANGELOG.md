@@ -6,6 +6,8 @@ All notable changes to Earprint, newest first. Earprint has no version numbers, 
 
 ### Added
 
+- Choose seven-stem suggestions for file reviews with Gemini or GPT. Copy piano and strings edits into GP Mastering for separation there.
+
 - Choose OpenAI GPT in AI review to listen to an uploaded file and suggest timed edits for GP Mastering. Gemini remains the default.
 
 ## 2026-12-21
