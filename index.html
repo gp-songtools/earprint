@@ -160,8 +160,8 @@ button.primary:disabled:hover{border-color:var(--cta);background:var(--cta)}
 /* AI review */
 .ai-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px}
 @media (max-width:899px){.ai-grid{grid-template-columns:minmax(0,1fr)}#aiOut{order:-1}}
-@media (min-width:900px){.ai-side{position:sticky;top:16px;align-self:start}}
-input[type=text],input[type=password],textarea{width:100%;min-height:44px;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
+@media (min-width:900px){.ai-grid > .ai-side{position:sticky;top:16px;align-self:start}}
+select,input[type=text],input[type=password],textarea{width:100%;min-height:44px;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
 textarea{min-height:130px;resize:vertical}
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:.85}
 .ai-side{display:flex;flex-direction:column;gap:12px}
@@ -246,7 +246,7 @@ footer{color:var(--muted);font-size:14px;max-width:86ch;line-height:1.55}
   <header class="top">
     <div>
       <h1><svg class="brand-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 17a11 11 0 0 1 22 0"/><path d="M9.5 18a6.5 6.5 0 0 1 13 0c0 4-3 4.5-3 8"/><path d="M13.5 18.5a2.5 2.5 0 0 1 5 0" stroke="var(--accent)"/><path d="M5 17c0 7 4 11 9 11"/></svg>Earprint</h1>
-      <p class="sub">Drop in a song to measure its tempo, key, loudness, energy and mood. Then have Gemini listen and rate it, with suggestions, genres and a lyric profile.</p>
+      <p class="sub">Drop in a song to measure its tempo, key, loudness, energy and mood. Then have Gemini or GPT listen and rate it, with suggestions, genres and a lyric profile.</p>
     </div>
     <a class="top-link" href="changelog.html">Changelog</a>
   </header>
@@ -328,6 +328,14 @@ footer{color:var(--muted);font-size:14px;max-width:86ch;line-height:1.55}
     <div class="panel-head"><h2>AI review</h2><span class="label" id="aiTag">Written by Gemini with your key</span></div>
     <div class="ai-grid">
       <div class="ai-side">
+        <div class="field"><label class="label" for="provider">Review provider</label>
+          <select id="provider"><option value="gemini">Google Gemini</option><option value="openai">OpenAI GPT</option></select></div>
+        <div id="openaiSettings" class="ai-side" hidden>
+          <div class="field"><label class="label" for="openaiKey">Your OpenAI API key</label>
+            <input id="openaiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…"></div>
+          <p class="note">Uses gpt-audio for files only. <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI API keys</a> are billed separately from ChatGPT. Your key goes directly to OpenAI and stays in this page until reload. Use a restricted key on a trusted device.</p>
+        </div>
+        <div id="geminiSettings" class="ai-side">
         <div class="field"><label class="label" for="keyIn">Your Gemini API key</label>
           <input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key (starts with AIza…)"></div>
         <label class="check"><input type="checkbox" id="rememberChk"> Remember the key in this browser</label>
@@ -336,7 +344,8 @@ footer{color:var(--muted);font-size:14px;max-width:86ch;line-height:1.55}
           <div class="field"><label class="label" for="modelIn">Gemini model ID</label><input id="modelIn" type="text" autocomplete="off" spellcheck="false"></div>
           <p class="note">Use any Gemini model that accepts audio. Check Google's pricing page for which ones are on the free tier.</p>
         </details>
-        <label class="check"><input type="checkbox" id="listenChk" checked> Let Gemini listen to the audio file</label>
+        </div>
+        <label class="check"><input type="checkbox" id="listenChk" checked> Let the AI listen to the audio file</label>
         <label for="lyrics" class="label">Lyrics (optional)</label>
         <textarea id="lyrics" placeholder="Paste the song's lyrics to get a theme and meaning analysis too."></textarea>
         <div id="specLyr" class="spec-lyr note" hidden></div>
@@ -344,7 +353,7 @@ footer{color:var(--muted);font-size:14px;max-width:86ch;line-height:1.55}
           <button type="button" class="primary" id="aiBtn" disabled>Write AI review</button>
           <button type="button" id="aiStop" hidden>Stop</button>
         </div>
-        <p class="note" id="aiNote">Paste your Gemini API key above to turn on AI reviews.</p>
+        <p class="note" id="aiNote">Paste your API key above to turn on AI reviews.</p>
       </div>
       <div class="sr-only" id="aiStatus" role="status" aria-live="polite"></div>
       <div class="ai-out" id="aiOut">
@@ -355,7 +364,7 @@ footer{color:var(--muted);font-size:14px;max-width:86ch;line-height:1.55}
 
   </main>
   <footer>
-    Measurements happen in your browser. Audio is sent only when you ask for an AI review with listening turned on, and then it goes from your browser directly to Google's Gemini API under your own key. Tempo comes from autocorrelating the onset envelope, key from correlating the average chroma vector with Krumhansl–Kessler profiles, and level is unweighted RMS (not LUFS). Character scores and mood are heuristics built from those measurements, so treat them as estimates. Tempo can land on half or double time for some tracks.
+    Measurements happen in your browser. Audio is sent only when you ask for an AI review with listening turned on, and then it goes from your browser directly to the selected provider (Google or OpenAI) under your own key. Tempo comes from autocorrelating the onset envelope, key from correlating the average chroma vector with Krumhansl–Kessler profiles, and level is unweighted RMS (not LUFS). Character scores and mood are heuristics built from those measurements, so treat them as estimates. Tempo can land on half or double time for some tracks.
     <p class="foot-links"><a href="changelog.html">Changelog</a><a href="https://gp-songtools.github.io/toolsmenu/privacy.html">Privacy &amp; credits</a></p>
   </footer>
 </div>
@@ -788,12 +797,15 @@ async function makeDemo(){
   return ctx.startRendering();
 }
 
-/* ---------- AI review: the viewer's own Gemini key, called straight from the browser ---------- */
+/* ---------- AI review: the viewer's own API key, called straight from the browser ---------- */
 const DEFAULT_MODEL='gemini-3.5-flash', KEY_STORE='earprint.geminiKey', MODEL_STORE='earprint.geminiModel';
+const usesGPT=()=>$('provider').value==='openai';
+const providerName=()=>usesGPT() ? 'GPT' : 'Gemini';
+const reviewKey=()=>usesGPT() ? $('openaiKey') : $('keyIn');
 let aiReady=false, aiCtl=null;
 const store = { get:k=>{ try { return localStorage.getItem(k); } catch(_) { return null; } },
   set:(k,v)=>{ try { v==null ? localStorage.removeItem(k) : localStorage.setItem(k,v); } catch(_){} } };
-function setExampleMode(on){ $('aiOut').classList.toggle('is-example', !!on); $('aiTag').textContent = on ? 'Example' : 'Written by Gemini with your key'; }
+function setExampleMode(on){ $('aiOut').classList.toggle('is-example', !!on); $('aiTag').textContent = on ? 'Example' : 'Written by '+providerName()+' with your key'; }
 function aiPlaceholder(t){ $('aiStatus').textContent=t; setExampleMode(false); $('aiOut').innerHTML=''; const d=document.createElement('div'); d.className='ai-empty'; d.textContent=t; $('aiOut').append(d); }
 /* Example review of the demo loop. Shown only while the demo is the loaded track and no review is
    running; never sent anywhere, never saved to the song spec or localStorage. */
@@ -835,23 +847,24 @@ function showExampleReview(){
   renderAI(EXAMPLE_REVIEW, true, {example:true});
   const out=$('aiOut');
   const note=document.createElement('div'); note.className='ai-example'; note.setAttribute('role','note');
-  const bd=document.createElement('span'); bd.className='badge'; bd.textContent='Example'; note.append(bd, 'Example review of the demo loop. Add your Gemini API key and press Write AI review to review your own track.');
+  const bd=document.createElement('span'); bd.className='badge'; bd.textContent='Example'; note.append(bd, 'Example review of the demo loop. Add your API key and press Write AI review to review your own track.');
   out.prepend(note);
 }
 function resetAI(){
   aiCtl?.abort();
   if (state.isDemo && state.source!=='link' && state.feats){ showExampleReview(); return; }
   aiPlaceholder(aiReady ? 'Press Write AI review for a just-for-fun rating, genre weights, moods, likely instruments and listening contexts.'
-    : 'Paste your Gemini API key on the left to turn on AI reviews. The measurements above work without it.');
+    : 'Paste your API key on the left to turn on AI reviews. The measurements above work without it.');
 }
 function refreshKeyState(){
   const was=aiReady;
-  aiReady = $('keyIn').value.trim().length >= 20;
-  $('aiBtn').disabled = !aiReady || busy || !(state.feats || state.linkReq);
-  $('aiNote').textContent = aiReady
-    ? 'With listening on, a compressed copy of the first 6 minutes of audio is sent to Gemini. With it off, only the measurements, file name and any lyrics are sent.'
-    : 'Paste your Gemini API key above to turn on AI reviews.';
-  if ($('rememberChk').checked) store.set(KEY_STORE, $('keyIn').value.trim() || null);
+  aiReady = reviewKey().value.trim().length >= 20;
+  if (usesGPT() && state.source==='link') aiReady=false;
+  $('aiBtn').disabled = !aiReady || busy || !!aiCtl || !(state.feats || state.linkReq);
+  $('aiNote').textContent = usesGPT() && state.source==='link' ? 'Choose an audio file for GPT, or select Gemini for streaming links.' : aiReady
+    ? 'With listening on, a compressed copy of the first 6 minutes of audio is sent to ' + providerName() + '. With it off, only the measurements, file name and any lyrics are sent.'
+    : 'Paste your API key above to turn on AI reviews.';
+  if (!usesGPT() && $('rememberChk').checked) store.set(KEY_STORE, $('keyIn').value.trim() || null);
   if (was!==aiReady && !aiCtl) resetAI();
 }
 function featsForPrompt(){
@@ -879,7 +892,7 @@ function kvBlock(title, node){ const b=document.createElement('div'); b.classNam
 function renderAI(j, heard, opts){
   const ex=!!opts?.example, out=$('aiOut'); out.innerHTML=''; setExampleMode(ex);
   const src=document.createElement('div'); src.className='note';
-  src.textContent = ex ? 'Written in advance for the demo loop. Nothing was sent to Gemini.' : heard ? 'Gemini listened to the audio for this review.' : "Gemini did not hear the audio. This review is based on the measurements and Gemini's general knowledge.";
+  src.textContent = ex ? 'Written in advance for the demo loop. No audio was sent.' : heard ? providerName()+' listened to the audio for this review.' : providerName()+' did not hear the audio for this review.';
   out.append(src);
   if (j.identified_song){ const p=document.createElement('div'); p.className='ident'; p.textContent='Identified as: '+j.identified_song; out.append(p); }
   if (j.summary){ const p=document.createElement('p'); p.className='summary'; p.textContent=j.summary; out.append(p); }
@@ -1075,8 +1088,8 @@ function gpmMissing(heard){
   p.textContent=state.source==='link'
     ? 'None for a link. Edits for GP Mastering need an uploaded audio file, so Gemini can time them to your file. Use Choose audio file to load the track, then press Write AI review.'
     : !heard
-    ? 'None this time, because Gemini didn’t listen. Tick “Let Gemini listen to the audio file” and press Write AI review again.'
-    : 'Gemini suggested no edits for GP Mastering this time. Press Write AI review again for another take.';
+    ? 'None this time, because listening was off. Tick “Let the AI listen to the audio file” and press Write AI review again.'
+    : 'The review suggested no edits for GP Mastering this time. Press Write AI review again for another take.';
   box.append(p); return box;
 }
 function renderMastering(raw, example){
@@ -1118,7 +1131,7 @@ function renderRating(R){
   const sc=Math.max(0,Math.min(10,Number(R.score)));
   if (!Number.isFinite(sc)) return null;
   const box=document.createElement('div'); box.className='kv';
-  const l=document.createElement('span'); l.className='label'; l.textContent="Gemini's rating, just for fun"; box.append(l);
+  const l=document.createElement('span'); l.className='label'; l.textContent="AI rating, just for fun"; box.append(l);
   const card=document.createElement('div'); card.className='rating';
   const s=document.createElement('div'); s.className='score'; s.textContent=(Math.round(sc*10)/10).toString();
   const sm=document.createElement('small'); sm.textContent='/10'; s.append(sm);
@@ -1148,7 +1161,7 @@ function renderRating(R){
 }
 
 // 16 kHz mono 16-bit WAV of the decoded track (max 6 min, about 15 MB as base64, under the 20 MB inline limit), base64. Small enough to send inline.
-function audioForGemini(){
+function audioForReview(){
   const { mono, sr } = state; if (!mono) return null;
   const target=16000, n=Math.min(Math.floor(mono.length*target/sr), target*360), ratio=sr/target;
   const ab=new ArrayBuffer(44+n*2), v=new DataView(ab);
@@ -1240,31 +1253,52 @@ async function callGemini(parts, signal){
   if (!out || typeof out!=='object') throw { msg:'Gemini replied in an unexpected format. Press Write AI review to try again.' };
   return out;
 }
+async function callOpenAI(prompt, wav, signal){
+  const content=[{type:'text', text:prompt}];
+  if (wav) content.push({type:'input_audio', input_audio:{data:wav, format:'wav'}});
+  const r=await fetch('https://api.openai.com/v1/chat/completions', {
+    method:'POST', signal,
+    headers:{'Content-Type':'application/json', Authorization:'Bearer '+$('openaiKey').value.trim()},
+    body:JSON.stringify({model:'gpt-audio', modalities:['text'], messages:[{role:'user',content}]}),
+  });
+  if (r.status===401) throw {msg:'OpenAI rejected the API key. Check your OpenAI key.'};
+  if (r.status===429) throw {msg:'OpenAI rate or spending limit reached. Check API billing or try again later.'};
+  if (!r.ok) throw {msg:`OpenAI request failed (${r.status}). Check access to gpt-audio or try a shorter file.`};
+  const j=await r.json().catch(()=>null);
+  const text=j?.choices?.[0]?.message?.content;
+  const review=typeof text==='string' && parseJSONLoose(text);
+  if (!review || typeof review.summary!=='string') throw {msg:'OpenAI returned an incomplete review. Press Write AI review to retry.'};
+  return review;
+}
 async function requestReview(){
-  if (!aiReady){ resetAI(); $('keyIn').focus(); return; }
+  if (aiCtl) return;
+  if (usesGPT() && state.source==='link') return aiPlaceholder('Choose an audio file for GPT, or select Gemini for streaming links.');
+  if (!aiReady){ resetAI(); reviewKey().focus(); return; }
   const btn=$('aiBtn'), stop=$('aiStop'), lyrics=$('lyrics').value.trim().slice(0,8000);
   specUsed = specLyricsInUse() ? ['lyrics'] : [];
-  let req, parts=[], heard=false;
+  let req, parts=[], wav, heard=false;
   if (state.source==='link'){
     req = { mode:'link', ...state.linkReq, lyrics };
     if (req.youtubeId){ parts.push({ file_data:{ file_uri:'https://www.youtube.com/watch?v='+req.youtubeId } }); heard=true; }
   } else if (state.feats){
     req = { mode:'file', name: state.isDemo ? 'Example loop synthesized in the browser (pads, saw bass, kick, snare, hi-hats, square-wave lead)' : state.name, features: featsForPrompt(), lyrics };
-    if ($('listenChk').checked){ parts.push({ inline_data:{ mime_type:'audio/wav', data:audioForGemini() } }); heard=true; req.heardS=+Math.min(state.feats.dur,360).toFixed(1); }
+    if ($('listenChk').checked){ wav=audioForReview(); parts.push({ inline_data:{ mime_type:'audio/wav', data:wav } }); heard=true; req.heardS=+Math.min(state.feats.dur,360).toFixed(1); }
   } else return;
-  parts.push({ text: buildPrompt(req, heard) });
+  const prompt=buildPrompt(req, heard);
+  parts.push({text:prompt});
+  $('provider').disabled=true;
   btn.disabled=true; $('linkBtn').disabled=true; stop.hidden=false; aiCtl=new AbortController();
-  aiPlaceholder(heard ? 'Gemini is listening to the track… this usually takes 15–60 seconds.' : 'Gemini is writing the review…');
+  aiPlaceholder(providerName() + (heard ? ' is listening to the track… this usually takes 15–60 seconds.' : ' is writing the review…'));
   try {
-    const review = await callGemini(parts, aiCtl.signal);
+    const review = usesGPT() ? await callOpenAI(prompt, wav, aiCtl.signal) : await callGemini(parts, aiCtl.signal);
     renderAI(review, heard); $('aiStatus').textContent='AI review ready.';
     if (state.source==='link'){ applyEstimates(review.estimates); renderLinkPanel(heard); applyScores(review.scores); }
   } catch(e){
     if (e?.name==='AbortError') aiPlaceholder('Stopped.');
-    else if (e instanceof TypeError) aiPlaceholder("Earprint couldn't reach Google's Gemini API. Check your internet connection and try again.");
+    else if (e instanceof TypeError) aiPlaceholder("Earprint couldn't reach the selected API. Check your internet connection and try again.");
     else aiPlaceholder(e?.msg || 'The review failed. Try again in a moment.');
     if (state.source==='link') renderLinkPanel(heard);
-  } finally { aiCtl=null; stop.hidden=true; btn.disabled=!aiReady || busy; $('linkBtn').disabled=false; }
+  } finally { aiCtl=null; $('provider').disabled=false; stop.hidden=true; refreshKeyState(); $('linkBtn').disabled=false; }
 }
 $('aiBtn').onclick = requestReview;
 $('aiStop').onclick = () => aiCtl?.abort();
@@ -1297,6 +1331,7 @@ function renderLinkPanel(heard){
 }
 $('linkForm').addEventListener('submit', e => {
   e.preventDefault(); if (busy) return;
+  if (usesGPT()) return linkMsg('Select Gemini for streaming links, or choose an audio file for GPT.', true);
   const link=parseLink($('linkIn').value);
   let artist=$('artistIn').value.trim(), title=$('titleIn').value.trim();
   if (link?.error) return linkMsg(link.error, true);
@@ -1307,7 +1342,7 @@ $('linkForm').addEventListener('submit', e => {
   const real = link && link.platform ? link : null;
   const yt = real?.platform==='youtube';
   if (!yt && (!artist || !title)) return linkMsg(real ? 'Spotify links don\'t include the song\'s name. Type the artist and title too.' : 'Type the artist and the song title.', true);
-  if (!aiReady){ $('keyIn').focus(); return linkMsg('Paste your Gemini API key in the AI review section first.', true); }
+  if (!aiReady){ $('keyIn').focus(); return linkMsg('Paste your API key in the AI review section first.', true); }
   audio.pause();
   const name = artist && title ? `${artist} – ${title}` : `${real.label} track ${real.id}`;
   state = { source:'link', link:real, name, feats:null, env:null, mood:null, linkReq:{ artist, title, platform:real?.platform||null, youtubeId: yt ? real.id : null } };
@@ -1334,6 +1369,15 @@ $('linkForm').addEventListener('submit', e => {
   finally { demoBusy=false; }
 })();
 (() => {
+  $('provider').value='gemini';
+  $('provider').onchange=()=>{
+    $('openaiSettings').hidden=!usesGPT();
+    $('geminiSettings').hidden=usesGPT();
+    refreshKeyState();
+    resetAI();
+    if (usesGPT() && state.source==='link') aiPlaceholder($('aiNote').textContent);
+  };
+  $('openaiKey').addEventListener('input', refreshKeyState);
   const k=store.get(KEY_STORE), m=store.get(MODEL_STORE);
   if (k){ $('keyIn').value=k; $('rememberChk').checked=true; }
   $('modelIn').value = m || DEFAULT_MODEL;

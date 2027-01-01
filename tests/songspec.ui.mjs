@@ -1,5 +1,5 @@
 // Earprint and the GP Song Tools song spec, in a real browser (Playwright + Chromium, which are
-// preinstalled in Claude Code sessions; no npm install). Gemini is mocked: no real AI calls.
+// preinstalled in Claude Code sessions; no npm install). Gemini and GPT are mocked: no real AI calls.
 // Runs Earprint on its built-in demo track twice: with no song spec, and with one holding
 // Lyricpad's lyrics and GP Blueprint's BPM/key. Both must work; nothing Earprint doesn't own changes.
 // Run from the repo root: node tests/songspec.ui.mjs
@@ -32,7 +32,7 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 const base = `http://127.0.0.1:${server.address().port}/`;
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 let failed = 0;
 async function check(name, fn) {
   try { await fn(); console.log(`ok - ${name}`); } catch (e) { failed++; console.log(`FAIL - ${name}\n  ${e.message}`); }
@@ -129,6 +129,37 @@ await check("with a song spec: offers Lyricpad's lyrics, records them, keeps eve
   assert.equal(raw(d), raw(before), "sections Earprint doesn't own are unchanged");
   assert.equal(d.fm.items.map((i) => i.line).join(""), before.fm.items.map((i) => i.line).join(""), "unticked: BPM/key stay GP Blueprint's");
   assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check("GPT sends WAV only with listening on and shares the mastering renderer", async () => {
+  const { page, prompts } = await openEarprint("");
+  const calls = [];
+  await page.route("https://api.openai.com/v1/chat/completions", route => {
+    const req = route.request();
+    calls.push({ auth: req.headers().authorization, ...req.postDataJSON() });
+    const mastering = { edits: [{ action: "level", start: 1, end: 3, gain_db: -2, reason: "Ease the peak" }] };
+    return route.fulfill({ json: { choices: [{ message: { content: JSON.stringify({...REVIEW, mastering}) } }] } });
+  });
+  await page.selectOption("#provider", "openai");
+  assert.ok(await page.isDisabled("#aiBtn"));
+  const key = "sk-test-01234567890123456789";
+  await page.fill("#openaiKey", key);
+  await review(page);
+  assert.equal(calls[0].auth, "Bearer " + key);
+  assert.equal(calls[0].model, "gpt-audio");
+  const [prompt, audio] = calls[0].messages[0].content;
+  assert.match(prompt.text, /edits for the GP Mastering app/);
+  assert.equal(Buffer.from(audio.input_audio.data, "base64").toString("ascii", 0, 4), "RIFF");
+  assert.match(await page.innerText(".gpm"), /Ease the peak/);
+  await page.uncheck("#listenChk");
+  await review(page);
+  assert.deepEqual(calls[1].messages[0].content.map(p => p.type), ["text"]);
+  assert.doesNotMatch(await page.innerText(".gpm"), /Ease the peak/);
+  assert.equal(prompts.length, 0);
+  assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes(key));
+  await page.selectOption("#provider", "gemini");
+  assert.equal(await page.inputValue("#keyIn"), "AIza-test-key-0123456789");
   await page.close();
 });
 

@@ -2,6 +2,12 @@
 
 All notable changes to Earprint, newest first. Earprint has no version numbers, so entries are grouped by date.
 
+## 2027-01-01
+
+### Added
+
+- Choose OpenAI GPT in AI review to listen to an uploaded file and suggest timed edits for GP Mastering. Gemini remains the default.
+
 ## 2026-12-21
 
 ### Added
