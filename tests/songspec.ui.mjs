@@ -140,6 +140,7 @@ await check("Seven-stem review keeps piano, strings and riser sources in the GP 
     prompts.push(parts.find(p => p.text).text);
     const edits = ["vocals","drums","bass","guitars","piano","strings","other"].map(target =>
       ({start:1,end:3,target,action:"level",gain_db:-2,reason:"Balance "+target}));
+    edits.push({start:3,end:4,action:"chain",target:"strings",processors:[{effect:"presence",amount:30},{effect:"compression",amount:20}]});
     edits.push({start:4,end:6,action:"riser",riser_type:"pitch",source:"strings"});
     const text = JSON.stringify({...REVIEW, mastering:{edits}});
     return route.fulfill({json:{candidates:[{content:{parts:[{text}]},finishReason:"STOP"}]}});
@@ -162,7 +163,8 @@ await check("Seven-stem review keeps piano, strings and riser sources in the GP 
   assert.match(await page.innerText(".gpm"),/Seven-stem separation/);
   const list = await copy();
   assert.deepEqual(list.slice(0,7).map(e=>e.target),["vocals","drums","bass","guitars","piano","strings","other"]);
-  assert.equal(list[7].source,"strings");
+  assert.equal(list[7].processors[1].effect,"compression");
+  assert.equal(list[8].source,"strings");
   await page.uncheck("#listenChk");
   assert.ok(await page.isHidden("#sevenChk"));
   assert.deepEqual(errors,[]);
