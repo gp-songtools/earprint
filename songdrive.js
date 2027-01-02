@@ -1,4 +1,4 @@
-/* songdrive v1.1.0 — Google Drive for the GP Song Tools: one folder per song, the song spec in it.
+/* songdrive v1.2.0 — Google Drive for the GP Song Tools: one folder per song, the song spec in it.
  * Canonical copy: gp-songtools/toolsmenu/songspec/songdrive.js. Tools keep a byte-identical copy
  * next to their songspec.js; never edit a copy, change this file and copy it again. Format: songspec/SPEC.md, section 8.
  * No dependencies. Works as a classic <script> (global SongDrive) and from Node (tests inject a fake fetch).
@@ -15,6 +15,9 @@
  *   configure({ auth: null }) restores the built-in sign-in.
  * - Files and folders: move(fileId, toFolderId, {fromFolderId}), rename(fileId, name), trash(fileId),
  *   findFolder(parentId, name) (exact name, not trashed, or null) and children(folderId, {foldersOnly, filesOnly, q}).
+ * - In the GP Song Tools desktop app (window.gpDesktop.files is there) the song folder is a folder on the computer,
+ *   picked in the app. The same calls then read and write that folder: no Google sign-in, no request to Google.
+ *   Ids that start with "desktop:" are paths inside it. See "the desktop app" below.
  */
 (function (root, factory) {
   const api = factory();
@@ -23,7 +26,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   let CLIENT_ID = '514325867394-f0mnkc7h7849iictdpbpb2pov8qp08fc.apps.googleusercontent.com'; // Lyricpad's; only names the app to Google
   const SCOPE = 'https://www.googleapis.com/auth/drive.file';
   const GIS_URL = 'https://accounts.google.com/gsi/client';
@@ -480,11 +483,136 @@
     return (await listPages(query)).map(({ parents, ...f }) => f);
   }
 
+  // ---------- the desktop app ----------
+  // The GP Song Tools desktop app gives its pages window.gpDesktop.files: song() ({name} or null), list(dir),
+  // read(path, {offset, length}) and write(path, data, {offset, done}), all inside the folder of the song that is
+  // open in the app. When it is there, every call of this library works on that folder instead of Google Drive:
+  // the song folder is the open song, a subfolder is a folder in it, a file id is "desktop:" + its path. Nothing is
+  // asked of Google and there is no sign-in. `drive_folder` in the spec is left as it is, so a song that also lives
+  // on Drive keeps its link.
+
+  const DESK = 'desktop:';
+  const desk = () => {
+    const f = globalThis.gpDesktop && globalThis.gpDesktop.files;
+    return f && typeof f.song === 'function' && typeof f.list === 'function' && typeof f.read === 'function' && typeof f.write === 'function' ? f : null;
+  };
+  const deskPath = (id) => (typeof id === 'string' && id.startsWith(DESK) ? id.slice(DESK.length) : ''); // any other id is the song folder
+  const MIME = {
+    mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska',
+    mp3: 'audio/mpeg', wav: 'audio/wav', flac: 'audio/flac', m4a: 'audio/mp4', ogg: 'audio/ogg', opus: 'audio/ogg', aac: 'audio/aac',
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
+    md: 'text/markdown', txt: 'text/plain', srt: 'application/x-subrip', lrc: 'text/plain', json: 'application/json', zip: 'application/zip',
+  };
+  const mimeOf = (name) => MIME[(/\.([^.]+)$/.exec(String(name).toLowerCase()) || [])[1]] || 'application/octet-stream';
+  const deskRecord = (e) => ({
+    id: DESK + e.path, name: e.name, mimeType: e.folder ? FOLDER : mimeOf(e.name), size: String(e.size || 0),
+    modifiedTime: new Date(e.modified || 0).toISOString(), version: String(e.modified || 0),
+  });
+  /** A name a folder on disk can hold: the characters Windows refuses become "-". */
+  const deskName = (name) => String(name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[\/\\:*?"<>|]/g, '-')
+    .replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '') || 'file';
+  const deskSong = async (f) => {
+    const s = await f.song();
+    if (!s) throw new SongDriveError('No song is open. Pick or make a song with the song button at the top of the window.', { code: 'nosong' });
+    return s;
+  };
+  const deskSpecs = async (f) => (await f.list('')).filter((e) => !e.folder && e.name.endsWith(SPEC_EXT)).sort((a, b) => (b.modified || 0) - (a.modified || 0));
+  const deskLinked = (text) => { try { return SS().setting(SS().parse(text), 'drive_folder') || ''; } catch { return ''; } };
+  const notYet = async () => { throw new SongDriveError("Moving, renaming and deleting files isn't available in the desktop app yet. Use the song folder itself.", { code: 'desktop' }); };
+
+  const local = {
+    async rootFolder() { return { id: '', name: ROOT_NAME }; },
+    async songFolder(f, doc) {
+      const s = await deskSong(f);
+      return { id: (doc && SS().setting(doc, 'drive_folder')) || '', name: s.name, created: false };
+    },
+    async subfolder(f, songFolderId, name, { create = true } = {}) {
+      if (!SUBFOLDERS.includes(name)) throw new SongDriveError(`"${name}" is not a GP Song Tools subfolder.`, { code: 'http' });
+      await deskSong(f);
+      if (create === false && !(await f.list('')).some((e) => e.folder && e.name === name)) return null;
+      return { id: DESK + name, name }; // made on disk when the first file is written into it
+    },
+    async list(f, folderId, { mimePrefix } = {}) {
+      await deskSong(f);
+      return (await f.list(deskPath(folderId))).filter((e) => !e.folder).map(deskRecord).filter((r) => !mimePrefix || r.mimeType.includes(mimePrefix));
+    },
+    async download(f, fileId) {
+      const path = deskPath(fileId), PART = 16 * 1024 * 1024, parts = [];
+      for (let offset = 0; ; offset += PART) {
+        const buf = await f.read(path, { offset, length: PART });
+        parts.push(buf);
+        if (buf.byteLength < PART) break;
+      }
+      return new Blob(parts, { type: mimeOf(path) });
+    },
+    async downloadText(f, fileId) { return new TextDecoder().decode(await f.read(deskPath(fileId))); },
+    async upload(f, folderId, name, blob, { fileId, onProgress, signal } = {}) {
+      await deskSong(f);
+      const dir = fileId ? deskPath(fileId).split('/').slice(0, -1).join('/') : deskPath(folderId);
+      const path = (dir ? dir + '/' : '') + deskName(name);
+      const total = blob.size;
+      let entry;
+      if (total === 0) entry = await f.write(path, new ArrayBuffer(0));
+      for (let offset = 0; offset < total;) {
+        if (signal?.aborted) throw new SongDriveError('Cancelled.', { code: 'cancelled' });
+        const end = Math.min(offset + chunkSize, total);
+        entry = await f.write(path, await blob.slice(offset, end).arrayBuffer(), { offset, done: end === total });
+        offset = end;
+        if (onProgress) onProgress(offset, total);
+      }
+      if (total === 0 && onProgress) onProgress(0, 0);
+      return deskRecord(entry);
+    },
+    /** The open song, when it has a spec file (other songs are picked in the app, not here). */
+    async listSongs(f) {
+      const s = await f.song();
+      if (!s) return [];
+      const spec = (await deskSpecs(f))[0];
+      if (!spec) return [];
+      const r = deskRecord(spec);
+      return [{ folderId: '', folderName: s.name, fileId: r.id, fileName: r.name, modifiedTime: r.modifiedTime, version: r.version }];
+    },
+    async openSpec(f, entry) {
+      const text = await local.downloadText(f, entry.fileId);
+      return { text, folderId: deskLinked(text), fileId: entry.fileId };
+    },
+    /** Write the spec (text, or the browser copy) to the open song's spec file. The app keeps that file up to date anyway. */
+    async saveSpec(f, { text } = {}) {
+      const Spec = SS();
+      if (text == null) text = Spec.store.load();
+      await deskSong(f);
+      const doc = Spec.parse(text || Spec.create());
+      const existing = (await deskSpecs(f))[0];
+      const fileName = existing ? existing.name : Spec.fileName(doc);
+      await f.write(fileName, Spec.serialize(doc));
+      return { folderId: Spec.setting(doc, 'drive_folder') || '', fileId: DESK + fileName, fileName, created: !existing };
+    },
+    move: notYet, rename: notYet, trash: notYet,
+    async findFolder(f, parentId, name) {
+      const e = (await f.list(deskPath(parentId))).find((x) => x.folder && x.name === name);
+      return e ? { id: DESK + e.path, name: e.name } : null;
+    },
+    async children(f, folderId, { foldersOnly, filesOnly } = {}) {
+      return (await f.list(deskPath(folderId))).filter((e) => (foldersOnly ? e.folder : filesOnly ? !e.folder : true)).map(deskRecord);
+    },
+  };
+  /** The Drive function on the web; in the desktop app the same call on the song folder. */
+  const either = (web, name) => (...a) => {
+    const f = desk();
+    if (!f) return web(...a);
+    return local[name](f, ...a).catch((e) => { throw e instanceof SongDriveError ? e : new SongDriveError((e && e.message) || "The song folder couldn't be used.", { code: 'desktop' }); });
+  };
+
   return {
     VERSION, SCOPE, ROOT_NAME, SUBFOLDERS, TOKEN_KEY, SYNC_KEY, SongDriveError,
-    configure, signedIn, signIn, signOut, folderName,
-    rootFolder, songFolder, subfolder, list, download, downloadText, upload,
-    listSongs, openSpec, saveSpec,
-    move, rename, trash, findFolder, children,
+    configure, folderName,
+    signedIn: () => (desk() ? true : signedIn()),
+    signIn: (...a) => (desk() ? Promise.resolve() : signIn(...a)),
+    signOut: (...a) => (desk() ? Promise.resolve() : signOut(...a)),
+    rootFolder: either(rootFolder, 'rootFolder'), songFolder: either(songFolder, 'songFolder'), subfolder: either(subfolder, 'subfolder'),
+    list: either(list, 'list'), download: either(download, 'download'), downloadText: either(downloadText, 'downloadText'), upload: either(upload, 'upload'),
+    listSongs: either(listSongs, 'listSongs'), openSpec: either(openSpec, 'openSpec'), saveSpec: either(saveSpec, 'saveSpec'),
+    move: either(move, 'move'), rename: either(rename, 'rename'), trash: either(trash, 'trash'),
+    findFolder: either(findFolder, 'findFolder'), children: either(children, 'children'),
   };
 });
